@@ -4622,6 +4622,30 @@
       <td>counter</td>
     </tr>
     <tr>
+      <td>auth_server_evaluator_cache_hit<sup>2</sup></td>
+      <td>Number of evaluations of individual authconfig rule served from the evaluator cache.</td>
+      <td><code>namespace</code>, <code>authconfig</code>, <code>evaluator_type</code>, <code>evaluator_name</code></td>
+      <td>counter</td>
+    </tr>
+    <tr>
+      <td>auth_server_evaluator_cache_miss<sup>2</sup></td>
+      <td>Number of evaluations of individual authconfig rule not found in the evaluator cache.</td>
+      <td><code>namespace</code>, <code>authconfig</code>, <code>evaluator_type</code>, <code>evaluator_name</code></td>
+      <td>counter</td>
+    </tr>
+    <tr>
+      <td>auth_server_evaluator_cache_key_unresolved<sup>2</sup></td>
+      <td>Number of evaluations of individual authconfig rule whose cache key did not resolve, so the evaluator cache was skipped.</td>
+      <td><code>namespace</code>, <code>authconfig</code>, <code>evaluator_type</code>, <code>evaluator_name</code></td>
+      <td>counter</td>
+    </tr>
+    <tr>
+      <td>auth_server_evaluator_cache_store_failed<sup>2</sup></td>
+      <td>Number of evaluated objects of individual authconfig rule the evaluator cache failed to store.</td>
+      <td><code>namespace</code>, <code>authconfig</code>, <code>evaluator_type</code>, <code>evaluator_name</code></td>
+      <td>counter</td>
+    </tr>
+    <tr>
       <td>auth_server_evaluator_duration_seconds<sup>2</sup></td>
       <td>Response latency of individual authconfig rule evaluated by the auth server (in seconds).</td>
       <td><code>namespace</code>, <code>authconfig</code>, <code>evaluator_type</code>, <code>evaluator_name</code></td>
@@ -6121,6 +6145,42 @@
 <td><code>debug</code></td>
 <td>"cannot build dynamic response"</td>
 <td><code>request id</code>, <code>config</code>, <code>reason</code></td>
+</tr>
+<tr>
+<td><code>authorino.service.auth.authpipeline.(identity\|metadata\|authorization\|response)</code></td>
+<td><code>info</code></td>
+<td>"evaluator cache key did not resolve, not cached"</td>
+<td><code>request id</code>, <code>authconfig</code>, <code>evaluator</code>, <code>keySource</code>, <code>reason</code>, <code>hint</code></td>
+</tr>
+<tr>
+<td><code>authorino.service.auth.authpipeline.(identity\|metadata\|authorization\|response)</code></td>
+<td><code>debug</code></td>
+<td>"evaluator cache key did not resolve"</td>
+<td><code>request id</code>, <code>err</code></td>
+</tr>
+<tr>
+<td><code>authorino.service.auth.authpipeline.(identity\|metadata\|authorization\|response)</code></td>
+<td><code>info</code></td>
+<td>"evaluator cache entry too large, not cached"</td>
+<td><code>request id</code>, <code>authconfig</code>, <code>evaluator</code>, <code>entrySize</code>, <code>limit</code>, <code>evaluatorCacheSize</code></td>
+</tr>
+<tr>
+<td><code>authorino.service.auth.authpipeline.(identity\|metadata\|authorization\|response)</code></td>
+<td><code>info</code></td>
+<td>"evaluator cache failed to store entry, not cached"</td>
+<td><code>request id</code>, <code>authconfig</code>, <code>evaluator</code>, <code>reason</code></td>
+</tr>
+<tr>
+<td><code>authorino.service.auth.authpipeline.(identity\|metadata\|authorization\|response)</code></td>
+<td><code>info</code></td>
+<td>"evaluator cache ttl is not positive, not cached"</td>
+<td><code>request id</code>, <code>authconfig</code>, <code>evaluator</code>, <code>ttl</code></td>
+</tr>
+<tr>
+<td><code>authorino.service.auth.authpipeline.(identity\|metadata\|authorization\|response)</code></td>
+<td><code>debug</code></td>
+<td>"unable to store data in the cache"</td>
+<td><code>request id</code>, <code>err</code></td>
 </tr>
 <tr>
 <td><code>authorino.service.auth.http</code></td>

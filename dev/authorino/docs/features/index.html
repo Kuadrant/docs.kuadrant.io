@@ -5528,22 +5528,65 @@ base64-encodes or decodes a string value. E.g. <code>auth.identity.username.deco
 <p>The example above sets caching for the 'external-metadata' metadata config and for the 'complex-policy' authorization policy. In the case of 'external-metadata', the cache key is the path of the original HTTP request being authorized by Authorino (fetched dynamically from the <a href="../architecture/#the-authorization-json">Authorization JSON</a>); i.e., after obtaining a metadata object from the external source for a given contextual HTTP path one first time, whenever that same HTTP path repeats in a subsequent request, Authorino will use the cached object instead of sending a request again to the external source of metadata. After 5 minutes (300 seconds), the cache entry will expire and Authorino will fetch again from the source if requested.</p>
 <p>As for the 'complex-policy' authorization policy, the cache key is a string composed the 'group' the identity belongs to, the method of the HTTP request and the path of the HTTP request. Whenever these repeat, Authorino will use the result of the policy that was evaluated and cached priorly. Cache entries in this namespace expire after 60 seconds.</p>
 <p><strong>Notes on evaluator caching</strong></p>
-<p><em>Capacity</em> - By default, each cache namespace is limited to 1 mb. Entries will be evicted following First-In-First-Out (FIFO) policy to release space. The individual capacity of cache namespaces is set at the level of the Authorino instance (via <code>--evaluator-cache-size</code> command-line flag or <code>spec.evaluatorCacheSize</code> field of the <code>Authorino</code> CR).</p>
+<p><em>Capacity</em> - By default, each cache namespace is limited to 1 mb. Entries will be evicted following First-In-First-Out (FIFO) policy to release space. The individual capacity of cache namespaces is set at the level of the Authorino instance (via <code>--evaluator-cache-size</code> command-line flag or <code>spec.evaluatorCacheSize</code> field of the <code>Authorino</code> CR). Each cached evaluator of each AuthConfig allocates its full capacity on every replica, so raising it multiplies memory by the number of cached evaluators.</p>
+<p><em>Entry size</em> - A single entry (cache key plus the cached object serialized as JSON) must fit in 1/1024 of the capacity of the cache namespace, minus 24 bytes. Larger entries are not cached, and the evaluator runs on every request.</p>
+<table>
+<thead>
+<tr>
+<th><code>--evaluator-cache-size</code></th>
+<th>Largest entry</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 (default)</td>
+<td>1000 bytes</td>
+</tr>
+<tr>
+<td>2</td>
+<td>2024 bytes</td>
+</tr>
+<tr>
+<td>4</td>
+<td>4072 bytes</td>
+</tr>
+</tbody>
+</table>
+<p><em>Cache key</em> - <code>cache.key.expression</code> is a <a href="#common-feature-common-expression-language-cel">CEL</a> expression. <code>cache.key.selector</code> is a JSON path or template and is not parsed as CEL. An expression set under <code>selector</code> is accepted, but it resolves to null, and nothing is cached. When the cache key does not resolve (null, or a CEL runtime error), the evaluator runs without the cache.</p>
+<p><em>TTL</em> - A <code>ttl</code> of 0 means the default of 60 seconds. A negative <code>ttl</code> disables the cache.</p>
+<p><em>Troubleshooting</em> - When an evaluator runs without its cache, Authorino logs it at the default log level, once per evaluator each time the AuthConfig is reconciled, on every replica. Each line names the <code>authconfig</code> and the <code>evaluator</code>, and none includes the cache key:</p>
+<ul>
+<li>"evaluator cache key did not resolve, not cached", with <code>keySource</code> (<code>selector</code> or <code>expression</code>) and <code>reason</code>. The resolve error itself can quote request data, so it is logged at debug level only, resolved over the Authorization JSON with every string and number replaced.</li>
+<li>"evaluator cache entry too large, not cached", with <code>entrySize</code>, <code>limit</code> and <code>evaluatorCacheSize</code>.</li>
+<li>"evaluator cache failed to store entry, not cached", with <code>reason</code>.</li>
+<li>"evaluator cache ttl is not positive, not cached", with <code>ttl</code>.</li>
+</ul>
+<p>The counters <code>auth_server_evaluator_cache_hit</code>, <code>auth_server_evaluator_cache_miss</code>, <code>auth_server_evaluator_cache_key_unresolved</code> and <code>auth_server_evaluator_cache_store_failed</code> are exported on the <code>/server-metrics</code> endpoint when <a href="#common-feature-metrics-metrics">metrics</a> are enabled for the evaluator (<code>metrics: true</code>) or for the whole instance (<code>--deep-metrics-enabled</code>). Series appear only once counted, so alert on the failure counters rather than on a hit ratio. <code>increase</code> doesn't count the value a series first appears with, so each counter is also checked for a series that appeared within the window:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-38-1"><a id="__codelineno-38-1" name="__codelineno-38-1" href="#__codelineno-38-1"></a>sum by (namespace, authconfig, evaluator_name) (
+</span><span id="__span-38-2"><a id="__codelineno-38-2" name="__codelineno-38-2" href="#__codelineno-38-2"></a>  (auth_server_evaluator_cache_key_unresolved unless auth_server_evaluator_cache_key_unresolved offset 5m)
+</span><span id="__span-38-3"><a id="__codelineno-38-3" name="__codelineno-38-3" href="#__codelineno-38-3"></a>    or increase(auth_server_evaluator_cache_key_unresolved[5m])
+</span><span id="__span-38-4"><a id="__codelineno-38-4" name="__codelineno-38-4" href="#__codelineno-38-4"></a>) &gt; 0
+</span><span id="__span-38-5"><a id="__codelineno-38-5" name="__codelineno-38-5" href="#__codelineno-38-5"></a>  or
+</span><span id="__span-38-6"><a id="__codelineno-38-6" name="__codelineno-38-6" href="#__codelineno-38-6"></a>sum by (namespace, authconfig, evaluator_name) (
+</span><span id="__span-38-7"><a id="__codelineno-38-7" name="__codelineno-38-7" href="#__codelineno-38-7"></a>  (auth_server_evaluator_cache_store_failed unless auth_server_evaluator_cache_store_failed offset 5m)
+</span><span id="__span-38-8"><a id="__codelineno-38-8" name="__codelineno-38-8" href="#__codelineno-38-8"></a>    or increase(auth_server_evaluator_cache_store_failed[5m])
+</span><span id="__span-38-9"><a id="__codelineno-38-9" name="__codelineno-38-9" href="#__codelineno-38-9"></a>) &gt; 0
+</span></code></pre></div>
 <p><em>Usage</em> - Avoid caching objects whose evaluation is considered to be relatively cheap. Examples of operations associated to Authorino auth features that are usually NOT worth caching: validation of JSON Web Tokens (JWT), Kubernetes TokenReviews and SubjectAccessReviews, API key validation, simple JSON pattern-matching authorization rules, simple OPA policies. Examples of operations where caching may be desired: OAuth2 token introspection, fetching of metadata from external sources (via HTTP request), complex OPA policies.</p>
 <h2 id="common-feature-metrics-metrics">Common feature: Metrics (<code>metrics</code>)<a class="headerlink" href="#common-feature-metrics-metrics" title="Permanent link">&para;</a></h2>
 <p>By default, Authorino will only export metrics down to the level of the AuthConfig. Deeper metrics at the level of each evaluator within an AuthConfig can be activated by setting the common field <code>metrics: true</code> of the evaluator config.</p>
 <p>E.g.:</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-38-1"><a id="__codelineno-38-1" name="__codelineno-38-1" href="#__codelineno-38-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">authorino.kuadrant.io/v1beta3</span>
-</span><span id="__span-38-2"><a id="__codelineno-38-2" name="__codelineno-38-2" href="#__codelineno-38-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">AuthConfig</span>
-</span><span id="__span-38-3"><a id="__codelineno-38-3" name="__codelineno-38-3" href="#__codelineno-38-3"></a><span class="nt">metadata</span><span class="p">:</span>
-</span><span id="__span-38-4"><a id="__codelineno-38-4" name="__codelineno-38-4" href="#__codelineno-38-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-authconfig</span>
-</span><span id="__span-38-5"><a id="__codelineno-38-5" name="__codelineno-38-5" href="#__codelineno-38-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-ns</span>
-</span><span id="__span-38-6"><a id="__codelineno-38-6" name="__codelineno-38-6" href="#__codelineno-38-6"></a><span class="nt">spec</span><span class="p">:</span>
-</span><span id="__span-38-7"><a id="__codelineno-38-7" name="__codelineno-38-7" href="#__codelineno-38-7"></a><span class="w">  </span><span class="nt">metadata</span><span class="p">:</span>
-</span><span id="__span-38-8"><a id="__codelineno-38-8" name="__codelineno-38-8" href="#__codelineno-38-8"></a><span class="w">    </span><span class="s">"my-external-metadata"</span><span class="p p-Indicator">:</span>
-</span><span id="__span-38-9"><a id="__codelineno-38-9" name="__codelineno-38-9" href="#__codelineno-38-9"></a><span class="w">      </span><span class="nt">http</span><span class="p">:</span>
-</span><span id="__span-38-10"><a id="__codelineno-38-10" name="__codelineno-38-10" href="#__codelineno-38-10"></a><span class="w">        </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">http://my-external-source?search={request.path}</span>
-</span><span id="__span-38-11"><a id="__codelineno-38-11" name="__codelineno-38-11" href="#__codelineno-38-11"></a><span class="w">      </span><span class="nt">metrics</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-39-1"><a id="__codelineno-39-1" name="__codelineno-39-1" href="#__codelineno-39-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">authorino.kuadrant.io/v1beta3</span>
+</span><span id="__span-39-2"><a id="__codelineno-39-2" name="__codelineno-39-2" href="#__codelineno-39-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">AuthConfig</span>
+</span><span id="__span-39-3"><a id="__codelineno-39-3" name="__codelineno-39-3" href="#__codelineno-39-3"></a><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-39-4"><a id="__codelineno-39-4" name="__codelineno-39-4" href="#__codelineno-39-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-authconfig</span>
+</span><span id="__span-39-5"><a id="__codelineno-39-5" name="__codelineno-39-5" href="#__codelineno-39-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-ns</span>
+</span><span id="__span-39-6"><a id="__codelineno-39-6" name="__codelineno-39-6" href="#__codelineno-39-6"></a><span class="nt">spec</span><span class="p">:</span>
+</span><span id="__span-39-7"><a id="__codelineno-39-7" name="__codelineno-39-7" href="#__codelineno-39-7"></a><span class="w">  </span><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-39-8"><a id="__codelineno-39-8" name="__codelineno-39-8" href="#__codelineno-39-8"></a><span class="w">    </span><span class="s">"my-external-metadata"</span><span class="p p-Indicator">:</span>
+</span><span id="__span-39-9"><a id="__codelineno-39-9" name="__codelineno-39-9" href="#__codelineno-39-9"></a><span class="w">      </span><span class="nt">http</span><span class="p">:</span>
+</span><span id="__span-39-10"><a id="__codelineno-39-10" name="__codelineno-39-10" href="#__codelineno-39-10"></a><span class="w">        </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">http://my-external-source?search={request.path}</span>
+</span><span id="__span-39-11"><a id="__codelineno-39-11" name="__codelineno-39-11" href="#__codelineno-39-11"></a><span class="w">      </span><span class="nt">metrics</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 </span></code></pre></div>
 <p>The above will enable the metrics <code>auth_server_evaluator_duration_seconds</code> (histogram) and <code>auth_server_evaluator_total</code> (counter) with labels <code>namespace="my-ns"</code>, <code>authconfig="my-authconfig"</code>, <code>evaluator_type="METADATA_GENERIC_HTTP"</code> and <code>evaluator_name="my-external-metadata"</code>.</p>
 <p>The same pattern works for other types of evaluators. Find below the list of all types and corresponding label constant used in the metric:</p>
