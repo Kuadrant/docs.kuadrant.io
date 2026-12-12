@@ -4439,7 +4439,7 @@
 </tr>
 </tbody>
 </table>
-<p><strong>Known limitation:</strong> the overview page resolves <code>#ALL_NS#</code> to <code>default</code> for RBAC checks. Namespace-scoped users (with Roles, not ClusterRoles) will see "Access Denied" on all overview cards even if they have full permissions in their own namespace. Only users with ClusterRoles see the overview cards.</p>
+<p>When all-namespaces is selected, the page first checks <code>list</code> on <code>gateways</code> cluster-wide. If that check fails it redirects to <code>/kuadrant/overview/ns/default</code>, because the namespace bar reports <code>#ALL_NS#</code> on this route. Namespace-scoped users (with Roles, not ClusterRoles) will see "Access Denied" on <code>default</code> and must switch to their own namespace before the cards resolve. Only the gateway check drives the redirect: policy cards run their own permission checks, and the gateway health card is not RBAC gated.</p>
 <h2 id="policies-page">Policies page<a class="headerlink" href="#policies-page" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -4637,7 +4637,7 @@
 </span><span id="__span-2-15"><a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="w">  </span><span class="nt">resources</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"gateways"</span><span class="p p-Indicator">]</span>
 </span><span id="__span-2-16"><a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="w">  </span><span class="nt">verbs</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"get"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"list"</span><span class="p p-Indicator">]</span>
 </span></code></pre></div>
-<p>Note: this role grants access on the Policies page but <strong>not</strong> the Overview page (see known limitations).</p>
+<p>Note: this role grants access on the Policies page, and on the Overview page once <code>&lt;namespace&gt;</code> is selected. The all-namespaces overview redirects these users to <code>/kuadrant/overview/ns/default</code>, so they need to switch to <code>&lt;namespace&gt;</code> before the cards resolve (see known limitations).</p>
 <h3 id="platform-engineer-full-access-across-cluster">Platform engineer (full access across cluster)<a class="headerlink" href="#platform-engineer-full-access-across-cluster" title="Permanent link">&para;</a></h3>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">rbac.authorization.k8s.io/v1</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ClusterRole</span>
@@ -4691,25 +4691,25 @@
 <td><code>test-dev</code></td>
 <td>Role (kuadrant-test)</td>
 <td>httproutes CRUD, gateways read</td>
-<td>No policy access; overview Access Denied (namespace-scoped); topology denied</td>
+<td>No policy access; overview redirects to ns/default (Access Denied there); cards visible after switching to kuadrant-test; topology denied</td>
 </tr>
 <tr>
 <td><code>test-viewer</code></td>
 <td>Role (kuadrant-test)</td>
 <td>authpolicies + ratelimitpolicies read-only, gateways + httproutes read-only</td>
-<td>Tabs visible but create disabled; DNS/TLS tabs visible but content permission-gated; overview Access Denied (namespace-scoped)</td>
+<td>Tabs visible but create disabled; DNS/TLS tabs visible but content permission-gated; overview redirects to ns/default (Access Denied there); cards visible after switching to kuadrant-test</td>
 </tr>
 <tr>
 <td><code>test-devops</code></td>
 <td>Role (kuadrant-test)</td>
 <td>authpolicies + ratelimitpolicies CRUD, gateways + httproutes read</td>
-<td>Auth/RateLimit tabs + create enabled; DNS/TLS tabs visible but content permission-gated; overview Access Denied (namespace-scoped)</td>
+<td>Auth/RateLimit tabs + create enabled; DNS/TLS tabs visible but content permission-gated; overview redirects to ns/default (Access Denied there); cards visible after switching to kuadrant-test</td>
 </tr>
 <tr>
 <td><code>test-admin</code></td>
 <td>ClusterRole</td>
 <td>All kuadrant + gateway resources CRUD, configmaps read</td>
-<td>All tabs visible; all create enabled; overview cards visible; topology accessible</td>
+<td>All tabs visible; all create enabled; stays on the all-namespaces overview with cards visible; topology accessible</td>
 </tr>
 </tbody>
 </table>
@@ -4724,11 +4724,11 @@
 <tbody>
 <tr>
 <td>Overview page</td>
-<td>RBAC checks resolve <code>#ALL_NS#</code> to <code>default</code> namespace. Namespace-scoped users see "Access Denied" on all cards even if they have permissions in their own namespace. Only ClusterRole users see overview content.</td>
+<td>The all-namespaces view requires cluster-wide permissions. Namespace-scoped users are redirected to a single-namespace view and cannot see an aggregate across every namespace they have access to.</td>
 </tr>
 <tr>
 <td>Overview - gateway health</td>
-<td>The gateway health summary card watches gateways cluster-wide and is not gated by RBAC. It always shows 0/0/0 for users without cluster-wide gateway list.</td>
+<td>The gateway health summary card is not gated by RBAC. It watches gateways in the active namespace, and cluster wide only on the all namespaces view. It shows 0/0/0 until the user is on a namespace where they can list gateways.</td>
 </tr>
 <tr>
 <td>Policies page - tabs</td>
