@@ -1245,6 +1245,27 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guides/auth/restrict-secret-references/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Restricting Secret References in AuthPolicies
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -4381,6 +4402,12 @@
 
 <h1 id="the-kuadrant-custom-resource-definition-crd">The Kuadrant Custom Resource Definition (CRD)<a class="headerlink" href="#the-kuadrant-custom-resource-definition-crd" title="Permanent link">&para;</a></h1>
 <h2 id="kuadrant">kuadrant<a class="headerlink" href="#kuadrant" title="Permanent link">&para;</a></h2>
+<p>Creating a Kuadrant resource requires permission to create Kuadrant resources in all namespaces, granted through a ClusterRoleBinding. The operator enforces this with the <code>kuadrant-restrict-kuadrant-creation</code> ValidatingAdmissionPolicy and binding, which it creates at startup (retrying until it succeeds) and restores if they are changed or deleted. Namespace admins and editors who can create Kuadrant resources only through a RoleBinding are denied. Existing Kuadrant resources and updates to them are not affected.</p>
+<p>This requires the API server to serve <code>admissionregistration.k8s.io/v1</code> ValidatingAdmissionPolicy (Kubernetes 1.30 or newer). If it does not, the operator logs this and Kuadrant creation is not restricted.</p>
+<p>To turn the policy off, set the <code>DISABLE_KUADRANT_ADMISSION_POLICY</code> environment variable to <code>true</code> on the operator Deployment (for OLM installs, in the Subscription's <code>spec.config.env</code>). The operator then removes the policy and its binding.</p>
+<p>The operator does not remove the policy when it is uninstalled or downgraded to a version without it. If you want Kuadrant creation unrestricted after that, delete the policy once the new operator version is running, or once the operator is gone:</p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>kubectl<span class="w"> </span>delete<span class="w"> </span>validatingadmissionpolicybinding,validatingadmissionpolicy<span class="w"> </span>kuadrant-restrict-kuadrant-creation
+</span></code></pre></div>
 <table>
 <thead>
 <tr>
@@ -4665,11 +4692,11 @@
 </tbody>
 </table>
 <p><strong>Example:</strong>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">dataPlane</span><span class="p">:</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">defaultLevels</span><span class="p">:</span>
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">debug</span><span class="p">:</span><span class="w"> </span><span class="s">"true"</span><span class="w">  </span><span class="c1"># Enable DEBUG level trace filtering</span>
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">  </span><span class="nt">httpHeaderIdentifier</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">x-request-id</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">dataPlane</span><span class="p">:</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">defaultLevels</span><span class="p">:</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">debug</span><span class="p">:</span><span class="w"> </span><span class="s">"true"</span><span class="w">  </span><span class="c1"># Enable DEBUG level trace filtering</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">  </span><span class="nt">httpHeaderIdentifier</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">x-request-id</span>
 </span></code></pre></div></p>
 <h5 id="tracing">Tracing<a class="headerlink" href="#tracing" title="Permanent link">&para;</a></h5>
 <p>Configures distributed tracing integration for request flows. It enables tracing spans to be exported to external tracing systems (e.g., Jaeger, Zipkin, Tempo).</p>

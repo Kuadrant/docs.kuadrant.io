@@ -1521,6 +1521,27 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guides/auth/restrict-secret-references/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Restricting Secret References in AuthPolicies
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -5044,6 +5065,7 @@
 <li>AuthPolicies can only target HTTPRoutes/GRPCRoutes/Gateways defined within the same namespace of the AuthPolicy.</li>
 <li>Mixed HTTPRoute and GRPCRoute sharing the same hostname on a Gateway is not supported. Gateway implementations enforce <a href="https://gateway-api.sigs.k8s.io/concepts/api-overview/#hostname-matching">hostname uniqueness</a> across route types — use separate hostnames for HTTP and gRPC traffic.</li>
 <li>AuthPolicies that reference other Kubernetes objects (typically <code>Secret</code>s) require those objects to the created in the same namespace as the <code>Kuadrant</code> custom resource managing the deployment. This is the case of AuthPolicies that define API key authentication with <code>allNamespaces</code> option set to <code>false</code> (default), where the API key Secrets must be created in the Kuadrant CR namespace and not in the AuthPolicy namespace.</li>
+<li>Because those Secrets live in the Kuadrant CR namespace, an AuthPolicy in any namespace can reference them by name, including Secrets its author cannot read, and with <code>allNamespaces: true</code> can accept API keys and client certificates from Secrets in any namespace. To restrict which namespaces may do so, see <a href="../../user-guides/auth/restrict-secret-references/">Restrict which namespaces can reference Secrets in AuthPolicies</a>.</li>
 </ul>
 
 
